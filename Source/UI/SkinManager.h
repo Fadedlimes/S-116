@@ -91,8 +91,15 @@ namespace S116
     private:
         SkinManager() : current (Theme::make (ThemeId::GraphiteRed)) { current.applyLed (ledBaseColour); }
 
+        // Global text-size multiplier. The synth's labels/LCDs/sequencer text were
+        // too small to read comfortably, so everything drawn through the skin is
+        // enlarged ~20%. Knob artwork and the oscilloscope are drawn separately
+        // and are intentionally left at their original size.
+        static constexpr float kTextScale = 1.20f;
+
         static juce::Font make (const juce::Typeface::Ptr& tf, float h, bool bold, const juce::String& fallback)
         {
+            h *= kTextScale;
            #if JUCE_MAJOR_VERSION >= 8
             if (tf != nullptr) return juce::Font (juce::FontOptions (tf).withHeight (h));
             return juce::Font (juce::FontOptions (fallback, h, bold ? juce::Font::bold : juce::Font::plain));

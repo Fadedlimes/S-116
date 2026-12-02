@@ -25,7 +25,7 @@ jobs:
             name: Linux (x86_64)
             zip_name: Simple116-Linux-x86_64.zip
 
-          - os: macos-14
+          - os: macos-13
             platform: macos
             name: macOS (Universal arm64+x86_64)
             zip_name: Simple116-macOS-Universal.zip

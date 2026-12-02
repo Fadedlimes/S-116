@@ -137,7 +137,7 @@ public:
         const auto pixelCol = ledCol.brighter(0.65f);
         const auto ghostCol = ledCol.withAlpha(0.08f);
 
-        juce::Font lcdFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold));
+        juce::Font lcdFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
         g.setFont(lcdFont);
 
         float textStartX = glassRect.getX() + 8.0f;
@@ -330,7 +330,7 @@ public:
         const auto pixelCol = ledCol.brighter(0.65f);
         const auto ghostCol = ledCol.withAlpha(0.08f);
 
-        juce::Font headerFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::bold));
+        juce::Font headerFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
         g.setFont(headerFont);
 
         const auto titleRect = juce::Rectangle<float>(glassRect.getX() + 8.0f, glassRect.getY() + 3.0f, 140.0f, 12.0f);
@@ -562,7 +562,7 @@ public:
         const auto pixelCol = ledCol.brighter(0.65f);
         const auto ghostCol = ledCol.withAlpha(0.08f);
 
-        juce::Font hudFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 9.5f, juce::Font::bold));
+        juce::Font hudFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::bold));
         g.setFont(hudFont);
 
         const float hudY = glassRect.getY() + 3.0f;
@@ -611,7 +611,7 @@ public:
             g.fillRoundedRectangle(colRect, 1.5f);
 
             // Step Number Header (e.g. 01..16)
-            juce::Font stepFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 8.5f, juce::Font::bold));
+            juce::Font stepFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold));
             g.setFont(stepFont);
             g.setColour(isStepSelected ? pixelCol : ledCol.withAlpha(0.50f));
             const juce::String numStr = juce::String(stepIdx + 1).paddedLeft('0', 2);
@@ -633,7 +633,7 @@ public:
             }
 
             // Note Pitch Readout
-            juce::Font noteFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 8.0f, juce::Font::plain));
+            juce::Font noteFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 9.5f, juce::Font::plain));
             g.setFont(noteFont);
             g.setColour(isStepActive ? pixelCol : ledCol.withAlpha(0.25f));
             g.drawText(isStepActive ? noteStr : "--", colRect.getX(), colRect.getY() + 18.0f, colRect.getWidth(), 10.0f, juce::Justification::centred, false);
@@ -699,7 +699,7 @@ public:
             else if (ratchet > 1)
             {
                 g.setColour(pixelCol);
-                g.setFont(juce::Font(juce::FontOptions(7.0f).withStyle("Bold")));
+                g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
                 g.drawText(juce::String(ratchet) + "x", colRect.getX(), badgeY, colRect.getWidth(), 8.0f, juce::Justification::centred, false);
             }
 
@@ -895,6 +895,7 @@ public:
 
     // Unified Envelope Engine Methods
     void setActiveEnvelope(int envIndex);
+    void setActiveFilterTab(int filterTab);
     void updateEnvelopeLcd() noexcept;
 
     void refreshMatrixUI();
@@ -1054,34 +1055,52 @@ private:
     juce::TextButton glideEnableButton;
     juce::TextButton legatoModeButton;
 
-    // Dual Filter Section Controls
-    juce::TextButton filterRoutingButton;
-    juce::Slider filterBalanceSlider;
-    juce::Label filterBalanceLabel;
+    // Andromeda Dual Filter Section Controls
+    juce::TextButton filtFilterTabButton;
+    juce::TextButton filtMixTabButton;
+    int activeFilterTab = 0;
 
     juce::Slider f1CutoffSlider;
     juce::Label f1CutoffLabel;
     juce::Slider f1ResonanceSlider;
     juce::Label f1ResonanceLabel;
-    juce::Slider f1HPFSlider;
-    juce::Label f1HPFLabel;
     juce::Slider f1EnvDepthSlider;
     juce::Label f1EnvDepthLabel;
     juce::Slider f1KeyTrackSlider;
     juce::Label f1KeyTrackLabel;
-    juce::Slider f1LfoDepthSlider;
-    juce::Label f1LfoDepthLabel;
+    juce::Slider f1FmDepthSlider;
+    juce::Label f1FmDepthLabel;
 
     juce::Slider f2CutoffSlider;
     juce::Label f2CutoffLabel;
     juce::Slider f2ResonanceSlider;
     juce::Label f2ResonanceLabel;
-    juce::ComboBox f2ModeComboBox;
-    juce::Label f2ModeLabel;
     juce::Slider f2EnvDepthSlider;
     juce::Label f2EnvDepthLabel;
     juce::Slider f2KeyTrackSlider;
     juce::Label f2KeyTrackLabel;
+    juce::Slider f2FmDepthSlider;
+    juce::Label f2FmDepthLabel;
+    juce::TextButton f2LinkButton;
+    juce::Slider f2OffsetSlider;
+    juce::Label f2OffsetLabel;
+    juce::ComboBox f2InputComboBox;
+    juce::Label f2InputLabel;
+
+    juce::Slider postF1LPSlider;
+    juce::Label postF1LPLabel;
+    juce::Slider postF1BPSlider;
+    juce::Label postF1BPLabel;
+    juce::Slider postF1HPSlider;
+    juce::Label postF1HPLabel;
+    juce::Slider postF2LPSlider;
+    juce::Label postF2LPLabel;
+    juce::Slider postPreSlider;
+    juce::Label postPreLabel;
+    juce::ComboBox preSourceComboBox;
+    juce::Label preSourceLabel;
+    juce::Slider ringLevelSlider;
+    juce::Label ringLevelLabel;
 
     // Real-Time Oscilloscope Screen
     OscilloscopeComponent oscilloscope;

@@ -114,29 +114,45 @@ void Simple116AudioProcessorEditor::layoutS116()
     // ---------------------------------------------------------------- filter
     {
         const auto a = area (filtPanel);                          // 516 wide
-        const int hA = knobCellHeight (42, false), hB = knobCellHeight (76, false), hC = hA;
-        const auto ys = distribute (a.getHeight(), { hA, hB, hC }, 10);
-
-        int y = a.getY() + ys[0];                                 // row A
-        btn (filterRoutingButton, a.getX(), y + 15, 110);         // PARALLEL
-        placeKnob (filterBalanceSlider, filterBalanceLabel, a.getX() + 140, y, 86, 42, false);
-        placeField (f2ModeComboBox, f2ModeLabel, a.getX() + 262, y + 6, 180);
-
-        y = a.getY() + ys[1];                                     // row B (big knobs; normal ones sit 12 px lower so bodies align)
         const int w4 = a.getWidth() / 4;
-        placeKnob (f1CutoffSlider,    f1CutoffLabel,    a.getX() + 0 * w4, y,      w4, 76, false);
-        placeKnob (f1ResonanceSlider, f1ResonanceLabel, a.getX() + 1 * w4, y + 12, w4, 52, false);
-        placeKnob (f2CutoffSlider,    f2CutoffLabel,    a.getX() + 2 * w4, y,      w4, 76, false);
-        placeKnob (f2ResonanceSlider, f2ResonanceLabel, a.getX() + 3 * w4, y + 12, w4, 52, false);
 
-        y = a.getY() + ys[2];                                     // row C
-        const int w6 = a.getWidth() / 6;
-        placeKnob (f1EnvDepthSlider,  f1EnvDepthLabel,  a.getX() + 0 * w6, y, w6, 42, false);
-        placeKnob (f1KeyTrackSlider,  f1KeyTrackLabel,  a.getX() + 1 * w6, y, w6, 42, false);
-        placeKnob (f1LfoDepthSlider,  f1LfoDepthLabel,  a.getX() + 2 * w6, y, w6, 42, false);
-        placeKnob (f1HPFSlider,       f1HPFLabel,       a.getX() + 3 * w6, y, w6, 42, false);   // HPF CUTOFF
-        placeKnob (f2EnvDepthSlider,  f2EnvDepthLabel,  a.getX() + 4 * w6, y, w6, 42, false);
-        placeKnob (f2KeyTrackSlider,  f2KeyTrackLabel,  a.getX() + 5 * w6, y, w6, 42, false);
+        const int y = a.getY();
+        btn (filtFilterTabButton, a.getX(), y, 110);              // FILTER
+        btn (filtMixTabButton, a.getX() + 122, y, 110);           // MIX
+
+        const int row0 = y + 50;
+        const int row1 = row0 + 150;
+        const int row2 = row1 + 110;
+        const int row3 = row2 + 105;
+        const int w3 = a.getWidth() / 3;
+
+        // ---- FILTER tab
+        placeKnob (f1CutoffSlider,    f1CutoffLabel,    a.getX() + 0 * w4, row0,      w4, 76, false);
+        placeKnob (f1ResonanceSlider, f1ResonanceLabel, a.getX() + 1 * w4, row0 + 12, w4, 52, false);
+        placeKnob (f2CutoffSlider,    f2CutoffLabel,    a.getX() + 2 * w4, row0,      w4, 76, false);
+        placeKnob (f2ResonanceSlider, f2ResonanceLabel, a.getX() + 3 * w4, row0 + 12, w4, 52, false);
+
+        placeKnob (f1EnvDepthSlider, f1EnvDepthLabel, a.getX() + 0 * w3, row1, w3, 42, false);
+        placeKnob (f1KeyTrackSlider, f1KeyTrackLabel, a.getX() + 1 * w3, row1, w3, 42, false);
+        placeKnob (f1FmDepthSlider,  f1FmDepthLabel,  a.getX() + 2 * w3, row1, w3, 42, false);
+
+        placeField (f2InputComboBox, f2InputLabel, a.getX() + 0 * w4, row2 + 6, w4 - 8);
+        placeKnob (f2EnvDepthSlider, f2EnvDepthLabel, a.getX() + 1 * w4, row2, w4, 42, false);
+        placeKnob (f2KeyTrackSlider, f2KeyTrackLabel, a.getX() + 2 * w4, row2, w4, 42, false);
+        placeKnob (f2FmDepthSlider,  f2FmDepthLabel,  a.getX() + 3 * w4, row2, w4, 42, false);
+
+        btn (f2LinkButton, a.getX(), row3 + 10, 130);
+        placeKnob (f2OffsetSlider, f2OffsetLabel, a.getX() + 160, row3, 180, 42, false);
+
+        // ---- MIX tab
+        placeKnob (postF1LPSlider, postF1LPLabel, a.getX() + 0 * w4, row0, w4, 52, false);
+        placeKnob (postF1BPSlider, postF1BPLabel, a.getX() + 1 * w4, row0, w4, 52, false);
+        placeKnob (postF1HPSlider, postF1HPLabel, a.getX() + 2 * w4, row0, w4, 52, false);
+        placeKnob (postF2LPSlider, postF2LPLabel, a.getX() + 3 * w4, row0, w4, 52, false);
+
+        placeKnob (postPreSlider, postPreLabel, a.getX() + 0 * w4, row1, w4, 52, false);
+        placeField (preSourceComboBox, preSourceLabel, a.getX() + 1 * w4, row1 + 6, w4 - 8);
+        placeKnob (ringLevelSlider, ringLevelLabel, a.getX() + 2 * w4, row1, w4, 52, false);
     }
 
     // ----------------------------------------------------------------- scope
