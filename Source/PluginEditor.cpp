@@ -275,6 +275,9 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     // Row 1: DCO 1 Controls
     setupRotaryKnob(octaveSlider, octaveLabel, "D1 OCT", 0.0, 3.0, 2.0);
     attachSlider(octaveSlider, "dco1Octave");
+    // Discrete 4-position selector: only 32'/16'/8'/4' and four aligned ticks.
+    octaveSlider.setRange (0.0, 3.0, 1.0);
+    octaveSlider.getProperties().set ("ticks", 4);
 
     setupRotaryKnob(oscMorphSlider, oscMorphLabel, "D1 MORPH", 0.0, 1.0, 0.25);
     oscMorphSlider.getProperties().set ("morph", true);
@@ -775,6 +778,15 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
 
     seqLcd.onStepAudition = [this](int) {
         auditionSelectedStep();
+    };
+
+    // Release the preview note as soon as the audition key/button is released.
+    // This guarantees a transposed step never leaves a note hanging on the voice
+    // allocator (previously the note could sustain until the transport was run).
+    seqLcd.onStepAuditionEnd = [this]() {
+        auditionCountdown = 0;
+        audioProcessor.stopAudition(auditionPart);
+        for (int& n : auditionChordNotes) n = -1;
     };
 
     // Step Navigation Strip
@@ -1614,10 +1626,10 @@ void Simple116AudioProcessorEditor::refreshSelectedStepUI() noexcept {
 void Simple116AudioProcessorEditor::auditionSelectedStep() noexcept {
     const int currentPart = audioProcessor.getActiveEditPart();
 
-    if (auditionCountdown > 0) {
-        audioProcessor.stopAudition(auditionPart);
-        for (int& n : auditionChordNotes) n = -1;
-    }
+    // Always tear down any previous preview first so repeated transpose/audition
+    // presses can never stack or leave a voice held.
+    audioProcessor.stopAudition(auditionPart);
+    for (int& n : auditionChordNotes) n = -1;
 
     const auto& track = audioProcessor.sequencer.getActiveTrack();
     const auto& step = track.getStep(selectedStepIndex);

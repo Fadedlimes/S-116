@@ -482,9 +482,12 @@ public:
     std::function<void(int stepIndex, int semitones)> onStepTranspose;
     std::function<void(int stepOffset)> onStepNavigate;
     std::function<void(int stepIndex)> onStepAudition;
+    // Fired when a QWERTY audition key (note transpose / trigger) is released so
+    // the preview note is always released even if the editor timer is throttled.
+    std::function<void()> onStepAuditionEnd;
 
     void focusGained(FocusChangeType) override { isQwertyFocused = true; repaint(); }
-    void focusLost(FocusChangeType) override   { isQwertyFocused = false; repaint(); }
+    void focusLost(FocusChangeType) override   { isQwertyFocused = false; if (onStepAuditionEnd) onStepAuditionEnd(); repaint(); }
 
     bool keyPressed(const juce::KeyPress& key) override
     {
@@ -521,6 +524,16 @@ public:
         if (key.isKeyCode(juce::KeyPress::escapeKey))
         {
             giveAwayKeyboardFocus();
+            return true;
+        }
+        return false;
+    }
+
+    bool keyStateChanged (bool isKeyDown) override
+    {
+        if (! isKeyDown)
+        {
+            if (onStepAuditionEnd) onStepAuditionEnd();
             return true;
         }
         return false;

@@ -49,11 +49,6 @@ void Simple116AudioProcessorEditor::layoutS116()
         btn (cardButton,       x, cy - 17, 78);                   x += 78 + 6;
         voiceModeComboBox.setBounds (x, cy - 16, 190, kSelectH);  x += 190 + 14;
 
-        auto& mp = masterVolumeSlider.getProperties();            // knob with the readout to its RIGHT
-        mp.set ("body", 42); mp.set ("halo", (int) kTickMargin); mp.set ("readoutRight", true);
-        mp.set ("readoutW", 54); mp.set ("readoutH", 20);
-        masterVolumeSlider.setBounds (x, 14, 112, 72);
-
         int rx = 36 + 1848 - 24;
         lcdScreen.setBounds (rx - 260, cy - 23, 260, 46);         rx -= 260 + 14;
         btn (ledThemeButton,     rx - 120, cy - 17, 120);         rx -= 120 + 8;
@@ -302,7 +297,9 @@ void Simple116AudioProcessorEditor::layoutS116()
 
         btn (*fx.cho1, x0,       cy + 20, 90);
         btn (*fx.cho2, x0 + 102, cy + 20, 90);
-        placeField (*fx.routing, *fx.routingLabel, x0 + 210, cy + 6, 160);
+        placeField (*fx.routing, *fx.routingLabel, x0 + 210, cy + 6, 150);
+        // Master volume lives with the FX section (far right of the chorus block).
+        placeKnob (masterVolumeSlider, masterVolumeLabel, x1 - 116, cy, 108, 42, false);
 
         btn (*fx.sync,     x1,      cy + 20, 80);
         btn (*fx.pingPong, x1 + 92, cy + 20, 120);

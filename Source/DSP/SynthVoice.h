@@ -812,8 +812,12 @@ public:
         const float ringSample = osc1Sample * osc2Sample;
         const float fRingLevel = std::clamp(fcfg.ringLevel, 0.0f, 1.0f);
         const float fD1Level = 1.0f;
+        // DCO 2 can be used purely as an FM carrier: when FM is engaged the
+        // modulated carrier is audible from the FM depth alone, so the D2 LEVEL
+        // knob may stay at 0 ("not an active audible DCO") and FM still speaks.
+        const float fD2Mix = std::max (fD2Level, effectiveFM);
         const float preMix = 0.90f * ((osc1Sample * fD1Level)
-                                   + (osc2Sample * fD2Level)
+                                   + (osc2Sample * fD2Mix)
                                    + (subSample * fSubLevel)
                                    + (rawNoise * fNoiseLevel)
                                    + (ringSample * fRingLevel));
