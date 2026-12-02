@@ -56,19 +56,38 @@ struct TimbrePatch
     int   subWaveform = 1; // 0 = Square (classic Roland), 1 = Sine
     float noiseLevel  = 0.0f;
 
-    // Filters
-    float hpfCutoff   = 20.0f;
-    float lpfCutoff   = 3000.0f;
-    float lpfRes      = 0.0f;
-    float envMod      = 0.0f;
+    // Filters (Andromeda-style dual VCF: F1 = SEM 12 dB SVF, F2 = ladder 24 dB LP)
+    float lpfCutoff   = 3000.0f;  // F1 cutoff
+    float lpfRes      = 0.0f;     // F1 resonance
+    int   f1Mode      = 0;        // 0 = LP, 1 = BP, 2 = HP
+    float envMod      = 0.0f;     // F1 envelope depth
+    float f1KeyTrack  = 0.5f;     // F1 key tracking
+    float f1FmDepth   = 0.0f;     // DCO1 -> F1 cutoff FM
 
+    float f2Cutoff    = 3000.0f;  // F2 cutoff
+    float f2Res       = 0.0f;     // F2 resonance
+    float f2EnvDepth  = 0.0f;     // F2 envelope depth
+    float f2KeyTrack  = 0.0f;     // F2 key tracking
+    float f2FmDepth   = 0.0f;     // DCO2 -> F2 cutoff FM
+    bool  f2Link      = false;    // F2 cutoff linked to F1
+    float f2Offset    = 0.0f;     // link offset in semitones
+    int   f2Input     = 0;        // 0 = MIX, 1 = NOTCH, 2 = BP
+
+    // Post-VCF mixer
+    float postF1LP    = 1.0f;
+    float postF1BP    = 0.0f;
+    float postF1HP    = 0.0f;
+    float postF2LP    = 0.0f;
+    float postPre     = 0.0f;
+    int   preSource   = 0;        // 0 = VCO1 sine, 1 = VCO2 sine, 2 = ring
+    float ringLevel   = 0.0f;
+
+    // Deprecated legacy filter fields (ignored by the Andromeda DSP; kept so the
+    // existing factory preset bank still compiles). New presets should not use these.
+    float hpfCutoff     = 20.0f;
     bool  filterRouting = false;
     float filterBalance = 0.50f;
-    float f2Cutoff    = 3000.0f;
-    float f2Res       = 0.0f;
-    int   f2Mode      = 0;
-    float f2EnvDepth  = 0.0f;
-    float f2KeyTrack  = 0.0f;
+    int   f2Mode        = 0;
 
     // Envelopes
     float ampAttack   = 0.001f;

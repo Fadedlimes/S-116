@@ -137,6 +137,43 @@ private:
 };
 
 // =============================================================================
+// Andromeda-Style Dual Filter Configuration (static per-block settings)
+// F1 = Oberheim SEM 12 dB SVF (LP/BP/HP), F2 = Moog 904A ladder 24 dB LP
+// =============================================================================
+struct FilterSettings
+{
+    // F1 (SEM SVF)
+    float f1Cutoff = 3000.0f;
+    float f1Res    = 0.0f;
+    int   f1Mode   = 0;      // 0 = LP, 1 = BP, 2 = HP
+    float f1Env    = 0.0f;
+    float f1Key    = 0.5f;
+    float f1Lfo    = 0.0f;
+    float f1Aux    = 0.0f;
+    float f1Fm     = 0.0f;
+
+    // F2 (ladder LP)
+    float f2Cutoff = 3000.0f;
+    float f2Res    = 0.0f;
+    float f2Env    = 0.0f;
+    float f2Key    = 0.0f;
+    float f2Aux    = 0.0f;
+    float f2Fm     = 0.0f;
+    bool  f2Link   = false;
+    float f2Offset = 0.0f;   // semitones
+    int   f2Input  = 0;      // 0 = MIX, 1 = NOTCH, 2 = BP
+
+    // Post-VCF mix
+    float postF1LP = 1.0f;
+    float postF1BP = 0.0f;
+    float postF1HP = 0.0f;
+    float postF2LP = 0.0f;
+    float postPre  = 0.0f;
+    int   preSource = 0;     // 0 = VCO1 sine, 1 = VCO2 sine, 2 = ring
+    float ringLevel = 0.0f;
+};
+
+// =============================================================================
 // SynthVoice Class
 // =============================================================================
 class SynthVoice
@@ -265,6 +302,28 @@ public:
         float s1 = 0.0f, s2 = 0.0f;
 
         void reset() noexcept { s1 = 0.0f; s2 = 0.0f; }
+
+        inline void processMulti(float input, float cutoffHz, float resonance, double sampleRate,
+                                 float& outLP, float& outBP, float& outHP) noexcept
+        {
+            const float safeCutoff = std::clamp(cutoffHz, 20.0f, static_cast<float>(sampleRate * 0.45));
+            const float g = fastTan(3.14159265f * safeCutoff / static_cast<float>(sampleRate));
+
+            const float resClamped = std::clamp(resonance, 0.0f, 0.98f);
+            const float r = std::clamp(1.0f - resClamped * 0.94f, 0.06f, 1.0f);
+            const float h = 1.0f / (1.0f + 2.0f * r * g + g * g);
+
+            const float satInput = fastTanh(input * 0.95f);
+            const float hp = (satInput - (2.0f * r + g) * s1 - s2) * h;
+            const float bp = g * hp + s1;
+            s1 = fastTanh(g * hp + bp);
+            const float lp = g * bp + s2;
+            s2 = fastTanh(g * bp + lp);
+
+            outLP = lp;
+            outBP = 2.0f * r * bp;
+            outHP = hp;
+        }
 
         inline float process(float input, float cutoffHz, float resonance, int mode, double sampleRate) noexcept
         {
@@ -590,13 +649,11 @@ public:
         T17 modHpf, T18 modCutoff, T19 modRes, T20 modEnvMod,
         T21 lfo1Val, T22 lfo1ToFilt, T23 lfo1ToPitch,
         float& vL, float& vR,
-        float f2Cut = 3000.0f, float f2Reso = 0.1f, int f2M = 0, float f2EnvMod = 0.0f,
-        bool fParallel = false, float fBal = 0.5f,
         float auxPitchMod = 0.0f, float auxF1Mod = 0.0f, float auxF2Mod = 0.0f,
         float auxFoldMod = 0.0f, float auxPWMMod = 0.0f,
-        float f2KeyTrack = 0.0f,
         float d1SawDetune = -1.0f, float fmAmount = 0.0f, float modD2Fold = 0.0f,
-        int subWave = 0
+        int subWave = 0,
+        const FilterSettings& fcfg = FilterSettings{}
     ) noexcept
     {
         if (!active)
@@ -751,55 +808,61 @@ public:
         const float rawNoise = (static_cast<float>(nextNoise()) * (2.0f / 4294967295.0f)) - 1.0f;
         const float fNoiseLevel = std::clamp(static_cast<float>(modNoise), 0.0f, 1.0f);
 
-        // 7. Calibrated Analog Mixer (0.90f scales healthy analog drive into the filter)
+        // 7. Calibrated Analog Pre-VCF Mixer (DCO1 + DCO2 + Sub + Noise + Ring)
+        const float ringSample = osc1Sample * osc2Sample;
+        const float fRingLevel = std::clamp(fcfg.ringLevel, 0.0f, 1.0f);
         const float fD1Level = 1.0f;
-        const float oscMix = 0.90f * ((osc1Sample * fD1Level)
+        const float preMix = 0.90f * ((osc1Sample * fD1Level)
                                    + (osc2Sample * fD2Level)
                                    + (subSample * fSubLevel)
-                                   + (rawNoise * fNoiseLevel));
+                                   + (rawNoise * fNoiseLevel)
+                                   + (ringSample * fRingLevel));
 
-        // 8. Filter 1 (24dB Zero-Delay Feedback Roland IR3109 / 303 Cascade)
-        const float rawCutoff = static_cast<float>(modCutoff);
-        const float baseCutoff1 = std::clamp(rawCutoff, 20.0f, 16000.0f);
+        // 8. VCF1 — Oberheim SEM 12 dB State-Variable Filter (LP/BP/HP)
+        const float keyTrackOct1 = glideKeyTrackOctaves * fcfg.f1Key;
+        const float cutoffModOct1 = (activeFilterEnv * fcfg.f1Env * 3.4f)
+                                  + (static_cast<float>(lfo1Val) * fcfg.f1Lfo * 1.5f)
+                                  + (activeAuxEnv * fcfg.f1Aux * 2.5f)
+                                  + keyTrackOct1
+                                  + (osc1Sample * fcfg.f1Fm * 3.0f);
+        const float activeCutoff1 = std::clamp(fcfg.f1Cutoff * fastExp2(cutoffModOct1),
+                                               20.0f, static_cast<float>(currentSampleRate * 0.42));
 
-        const float cutoffModOct1 = (activeFilterEnv * static_cast<float>(modEnvMod) * 3.4f)
-                                  + (static_cast<float>(lfo1Val) * static_cast<float>(lfo1ToFilt) * 1.5f)
-                                  + (activeAuxEnv * auxF1Mod * 2.5f);
+        float f1LP = 0.0f, f1BP = 0.0f, f1HP = 0.0f;
+        filter1.processMulti(preMix, activeCutoff1, fcfg.f1Res, currentSampleRate, f1LP, f1BP, f1HP);
 
-        const float activeCutoff1 = std::clamp(baseCutoff1 * fastExp2(cutoffModOct1), 20.0f, static_cast<float>(currentSampleRate * 0.42));
+        // 9. VCF2 — Moog 904A 24 dB Transistor Ladder (LP only)
+        float f2InputSignal = preMix;
+        if (fcfg.f2Input == 1)       f2InputSignal = 0.707f * (f1LP + f1HP); // NOTCH
+        else if (fcfg.f2Input == 2)  f2InputSignal = f1BP;                   // BP
 
-        float hpfCutoff = static_cast<float>(modHpf);
-        if (hpfCutoff <= 3.5f)
-        {
-            if (hpfCutoff < 0.5f)      hpfCutoff = 0.0f;
-            else if (hpfCutoff < 1.5f) hpfCutoff = 60.0f;
-            else if (hpfCutoff < 2.5f) hpfCutoff = 160.0f;
-            else                       hpfCutoff = 380.0f;
-        }
+        const float f2BaseCut = fcfg.f2Link ? (activeCutoff1 * std::exp2(fcfg.f2Offset / 12.0f))
+                                            : fcfg.f2Cutoff;
+        const float keyTrackOct2 = glideKeyTrackOctaves * fcfg.f2Key;
+        const float cutoffModOct2 = (activeFilterEnv * fcfg.f2Env * 3.5f)
+                                  + (activeAuxEnv * fcfg.f2Aux * 3.0f)
+                                  + keyTrackOct2
+                                  + (osc2Sample * fcfg.f2Fm * 3.0f);
+        const float activeCutoff2 = std::clamp(f2BaseCut * fastExp2(cutoffModOct2),
+                                               20.0f, static_cast<float>(currentSampleRate * 0.42));
 
-        const float outF1 = filter1.process(oscMix, activeCutoff1, static_cast<float>(modRes),
-                                            hpfCutoff, currentSampleRate);
+        const float f2LP = filter2.process(f2InputSignal, activeCutoff2, fcfg.f2Res,
+                                           20.0f, currentSampleRate);
 
-        // 9. Filter 2 (12dB SEM SVF with Calibrated Keyboard Tracking)
-        const float effectiveF2KeyTrack = (std::abs(f2KeyTrack) > 0.00001f) ? f2KeyTrack : voiceF2KeyTrack;
-        const float keyTrackOctaves2 = glideKeyTrackOctaves * effectiveF2KeyTrack;
-
-        const float cutoffModOct2 = (activeFilterEnv * f2EnvMod * 3.5f)
-                                  + (activeAuxEnv * auxF2Mod * 3.0f)
-                                  + keyTrackOctaves2;
-        const float activeCutoff2 = std::clamp(f2Cut * fastExp2(cutoffModOct2), 20.0f, static_cast<float>(currentSampleRate * 0.42));
-
-        float filtered = outF1;
-        if (fParallel)
-        {
-            const float outF2 = filter2.process(oscMix, activeCutoff2, f2Reso, f2M, currentSampleRate);
-            filtered = (1.0f - fBal) * outF1 + fBal * outF2;
-        }
+        // 9b. Post-VCF Mixer (5 parallel taps) + selectable pre-filter direct tap
+        float preTap;
+        if (fcfg.preSource == 1)
+            preTap = static_cast<float>(std::sin(osc2.getPhase() * juce::MathConstants<double>::twoPi));
+        else if (fcfg.preSource == 2)
+            preTap = ringSample;
         else
-        {
-            filtered = filter2.process(outF1, activeCutoff2, f2Reso, f2M, currentSampleRate);
-            if (fBal < 0.99f) filtered = (1.0f - fBal) * outF1 + fBal * filtered;
-        }
+            preTap = static_cast<float>(std::sin(osc1.getPhase() * juce::MathConstants<double>::twoPi));
+
+        const float filtered = (f1LP * fcfg.postF1LP)
+                             + (f1BP * fcfg.postF1BP)
+                             + (f1HP * fcfg.postF1HP)
+                             + (f2LP * fcfg.postF2LP)
+                             + (preTap * fcfg.postPre);
 
         // 10. VCA & Panning (1.414x compensation recovers standard 3dB pan law loss)
         const float vcaGain = activeAmpEnv * currentVelocity * voiceLevel * 1.414f;
@@ -888,8 +951,8 @@ private:
 
     PolyBLEPOscillator osc1;
     PolyBLEPOscillator osc2;
-    JunoFilter4Pole filter1;
-    SEMFilter2Pole filter2;
+    SEMFilter2Pole filter1;
+    JunoFilter4Pole filter2;
 
     double currentSampleRate = 44100.0;
     int currentBlockSize = 512;

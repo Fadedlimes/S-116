@@ -125,7 +125,7 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     // 1. Header Bar Controls
     // ==========================================
     titleBadgeLabel.setText("S-116", juce::dontSendNotification);
-    titleBadgeLabel.setFont(juce::Font(juce::FontOptions(20.0f).withStyle("Bold")));
+    titleBadgeLabel.setFont(juce::Font(juce::FontOptions(24.0f).withStyle("Bold")));
     titleBadgeLabel.setJustificationType(juce::Justification::centred);
     configureFocus(titleBadgeLabel);
     content.addAndMakeVisible(titleBadgeLabel);
@@ -379,15 +379,17 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     };
 
     // ==========================================
-    // 4. Dual Filter Section Controls
+    // 4. Andromeda Dual Filter Section Controls
     // ==========================================
-    setupButton(filterRoutingButton, "PARALLEL", true);
-    attachButton(filterRoutingButton, "filterRouting");
+    setupButton(filtFilterTabButton, "FILTER", true);
+    setupButton(filtMixTabButton, "MIX", true);
+    filtFilterTabButton.setRadioGroupId(2002);
+    filtMixTabButton.setRadioGroupId(2002);
+    filtFilterTabButton.setToggleState(true, juce::dontSendNotification);
+    filtFilterTabButton.onClick = [this]() { setActiveFilterTab(0); };
+    filtMixTabButton.onClick    = [this]() { setActiveFilterTab(1); };
 
-    setupRotaryKnob(filterBalanceSlider, filterBalanceLabel, "FILT BAL", 0.0, 1.0, 0.50, "", true);
-    bindLock(filterBalanceSlider, Lock_FilterBalance, "FILT BAL");
-    attachSlider(filterBalanceSlider, "filterBalance");
-
+    // F1 (Oberheim SEM 12 dB SVF)
     setupRotaryKnob(f1CutoffSlider, f1CutoffLabel, "F1 CUTOFF", 20.0, 20000.0, 3000.0);
     f1CutoffSlider.setSkewFactorFromMidPoint(1000.0);
     bindLock(f1CutoffSlider, Lock_LPFCutoff, "F1 CUTOFF");
@@ -397,21 +399,19 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     bindLock(f1ResonanceSlider, Lock_LPFRes, "F1 RESO");
     attachSlider(f1ResonanceSlider, "lpfRes");
 
-    setupRotaryKnob(f1HPFSlider, f1HPFLabel, "HPF CUTOFF", 10.0, 1000.0, 20.0);
-    f1HPFSlider.setSkewFactorFromMidPoint(100.0);
-    bindLock(f1HPFSlider, Lock_HPFCutoff, "HPF CUTOFF");
-    attachSlider(f1HPFSlider, "hpfCutoff");
-
     setupRotaryKnob(f1EnvDepthSlider, f1EnvDepthLabel, "F1 ENV", -1.0, 1.0, 0.0, "", true);
     bindLock(f1EnvDepthSlider, Lock_EnvMod, "F1 ENV");
     attachSlider(f1EnvDepthSlider, "envMod");
 
     setupRotaryKnob(f1KeyTrackSlider, f1KeyTrackLabel, "F1 KEY", 0.0, 1.0, 0.50);
+    bindLock(f1KeyTrackSlider, Lock_F1KeyTrack, "F1 KEY");
     attachSlider(f1KeyTrackSlider, "f1KeyTrack");
 
-    setupRotaryKnob(f1LfoDepthSlider, f1LfoDepthLabel, "F1 LFO", 0.0, 1.0, 0.0);
-    attachSlider(f1LfoDepthSlider, "lfo1ToFilter");
+    setupRotaryKnob(f1FmDepthSlider, f1FmDepthLabel, "F1 FM", 0.0, 1.0, 0.0);
+    bindLock(f1FmDepthSlider, Lock_F1FmDepth, "F1 FM");
+    attachSlider(f1FmDepthSlider, "f1FmDepth");
 
+    // F2 (Moog 904A ladder 24 dB LP)
     setupRotaryKnob(f2CutoffSlider, f2CutoffLabel, "F2 CUTOFF", 20.0, 20000.0, 3000.0);
     f2CutoffSlider.setSkewFactorFromMidPoint(1000.0);
     bindLock(f2CutoffSlider, Lock_F2Cutoff, "F2 CUTOFF");
@@ -421,15 +421,57 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     bindLock(f2ResonanceSlider, Lock_F2Res, "F2 RESO");
     attachSlider(f2ResonanceSlider, "f2Res");
 
-    setupComboBox(f2ModeComboBox, f2ModeLabel, "F2 MODE", { "Lowpass", "Bandpass", "Highpass", "Notch", "Peak" }, 1);
-    attachComboBox(f2ModeComboBox, "f2Mode");
-
     setupRotaryKnob(f2EnvDepthSlider, f2EnvDepthLabel, "F2 ENV", -1.0, 1.0, 0.0, "", true);
     bindLock(f2EnvDepthSlider, Lock_F2EnvDepth, "F2 ENV");
     attachSlider(f2EnvDepthSlider, "f2EnvDepth");
 
     setupRotaryKnob(f2KeyTrackSlider, f2KeyTrackLabel, "F2 KEY", 0.0, 1.0, 0.0);
+    bindLock(f2KeyTrackSlider, Lock_F2KeyTrack, "F2 KEY");
     attachSlider(f2KeyTrackSlider, "f2KeyTrack");
+
+    setupRotaryKnob(f2FmDepthSlider, f2FmDepthLabel, "F2 FM", 0.0, 1.0, 0.0);
+    bindLock(f2FmDepthSlider, Lock_F2FmDepth, "F2 FM");
+    attachSlider(f2FmDepthSlider, "f2FmDepth");
+
+    setupButton(f2LinkButton, "F2 LINK", true);
+    attachButton(f2LinkButton, "f2Link");
+
+    setupRotaryKnob(f2OffsetSlider, f2OffsetLabel, "LINK OFFSET", -24.0, 24.0, 0.0);
+    bindLock(f2OffsetSlider, Lock_F2Offset, "LINK OFFSET");
+    attachSlider(f2OffsetSlider, "f2Offset");
+
+    setupComboBox(f2InputComboBox, f2InputLabel, "F2 INPUT", { "MIX", "NOTCH", "BP" }, 1);
+    attachComboBox(f2InputComboBox, "f2Input");
+
+    // Post-VCF mixer
+    setupRotaryKnob(postF1LPSlider, postF1LPLabel, "F1 LP", 0.0, 1.0, 1.0);
+    bindLock(postF1LPSlider, Lock_PostF1LP, "F1 LP");
+    attachSlider(postF1LPSlider, "postF1LP");
+
+    setupRotaryKnob(postF1BPSlider, postF1BPLabel, "F1 BP", 0.0, 1.0, 0.0);
+    bindLock(postF1BPSlider, Lock_PostF1BP, "F1 BP");
+    attachSlider(postF1BPSlider, "postF1BP");
+
+    setupRotaryKnob(postF1HPSlider, postF1HPLabel, "F1 HP", 0.0, 1.0, 0.0);
+    bindLock(postF1HPSlider, Lock_PostF1HP, "F1 HP");
+    attachSlider(postF1HPSlider, "postF1HP");
+
+    setupRotaryKnob(postF2LPSlider, postF2LPLabel, "F2 LP", 0.0, 1.0, 0.0);
+    bindLock(postF2LPSlider, Lock_PostF2LP, "F2 LP");
+    attachSlider(postF2LPSlider, "postF2LP");
+
+    setupRotaryKnob(postPreSlider, postPreLabel, "PRE-FILTER", 0.0, 1.0, 0.0);
+    bindLock(postPreSlider, Lock_PostPre, "PRE-FILTER");
+    attachSlider(postPreSlider, "postPre");
+
+    setupComboBox(preSourceComboBox, preSourceLabel, "PRE SOURCE", { "VCO1 Sine", "VCO2 Sine", "Ring Mod" }, 1);
+    attachComboBox(preSourceComboBox, "preSource");
+
+    setupRotaryKnob(ringLevelSlider, ringLevelLabel, "RING LEVEL", 0.0, 1.0, 0.0);
+    bindLock(ringLevelSlider, Lock_RingLevel, "RING LEVEL");
+    attachSlider(ringLevelSlider, "ringLevel");
+
+    setActiveFilterTab(0);
 
     // ==========================================
     // 5. Oscilloscope Screen & Reboot Theme Sync
@@ -522,7 +564,7 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     bindEnvLock(envReleaseSlider, 3);
 
     auxModSectionLabel.setText("AUX MOD ROUTING", juce::dontSendNotification);
-    auxModSectionLabel.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
+    auxModSectionLabel.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
     auxModSectionLabel.setJustificationType(juce::Justification::centred);
     configureFocus(auxModSectionLabel);
     content.addAndMakeVisible(auxModSectionLabel);
@@ -743,7 +785,7 @@ Simple116AudioProcessorEditor::Simple116AudioProcessorEditor(Simple106AudioProce
     };
 
     currentStepLabel.setText("STEP 1", juce::dontSendNotification);
-    currentStepLabel.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+    currentStepLabel.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
     currentStepLabel.setJustificationType(juce::Justification::centred);
     configureFocus(currentStepLabel);
     content.addAndMakeVisible(currentStepLabel);
@@ -1092,6 +1134,39 @@ void Simple116AudioProcessorEditor::setActiveEnvelope(int envIndex)
     updateEnvelopeLcd();
 }
 
+void Simple116AudioProcessorEditor::setActiveFilterTab(int filterTab)
+{
+    activeFilterTab = std::clamp(filterTab, 0, 1);
+
+    filtFilterTabButton.setToggleState(activeFilterTab == 0, juce::dontSendNotification);
+    filtMixTabButton.setToggleState(activeFilterTab == 1, juce::dontSendNotification);
+
+    const bool showFilter = (activeFilterTab == 0);
+    const bool showMix    = (activeFilterTab == 1);
+
+    f1CutoffSlider.setVisible(showFilter);      f1CutoffLabel.setVisible(showFilter);
+    f1ResonanceSlider.setVisible(showFilter);   f1ResonanceLabel.setVisible(showFilter);
+    f1EnvDepthSlider.setVisible(showFilter);    f1EnvDepthLabel.setVisible(showFilter);
+    f1KeyTrackSlider.setVisible(showFilter);    f1KeyTrackLabel.setVisible(showFilter);
+    f1FmDepthSlider.setVisible(showFilter);     f1FmDepthLabel.setVisible(showFilter);
+    f2CutoffSlider.setVisible(showFilter);      f2CutoffLabel.setVisible(showFilter);
+    f2ResonanceSlider.setVisible(showFilter);   f2ResonanceLabel.setVisible(showFilter);
+    f2EnvDepthSlider.setVisible(showFilter);    f2EnvDepthLabel.setVisible(showFilter);
+    f2KeyTrackSlider.setVisible(showFilter);    f2KeyTrackLabel.setVisible(showFilter);
+    f2FmDepthSlider.setVisible(showFilter);     f2FmDepthLabel.setVisible(showFilter);
+    f2LinkButton.setVisible(showFilter);
+    f2OffsetSlider.setVisible(showFilter);      f2OffsetLabel.setVisible(showFilter);
+    f2InputComboBox.setVisible(showFilter);     f2InputLabel.setVisible(showFilter);
+
+    postF1LPSlider.setVisible(showMix);    postF1LPLabel.setVisible(showMix);
+    postF1BPSlider.setVisible(showMix);    postF1BPLabel.setVisible(showMix);
+    postF1HPSlider.setVisible(showMix);    postF1HPLabel.setVisible(showMix);
+    postF2LPSlider.setVisible(showMix);    postF2LPLabel.setVisible(showMix);
+    postPreSlider.setVisible(showMix);     postPreLabel.setVisible(showMix);
+    preSourceComboBox.setVisible(showMix); preSourceLabel.setVisible(showMix);
+    ringLevelSlider.setVisible(showMix);   ringLevelLabel.setVisible(showMix);
+}
+
 void Simple116AudioProcessorEditor::updateEnvelopeLcd() noexcept
 {
     juce::String name;
@@ -1414,15 +1489,25 @@ void Simple116AudioProcessorEditor::syncKnobsToStepLocksOrBase() noexcept {
     syncSlider(subOscLevelSlider, Lock_SubLevel, base.subLevel);
     syncSlider(noiseLevelSlider, Lock_NoiseLevel, base.noiseLevel);
 
-    syncSlider(f1HPFSlider, Lock_HPFCutoff, base.hpfCutoff);
     syncSlider(f1CutoffSlider, Lock_LPFCutoff, base.lpfCutoff);
     syncSlider(f1ResonanceSlider, Lock_LPFRes, base.lpfRes);
     syncSlider(f1EnvDepthSlider, Lock_EnvMod, base.envMod);
+    syncSlider(f1KeyTrackSlider, Lock_F1KeyTrack, base.f1KeyTrack);
+    syncSlider(f1FmDepthSlider, Lock_F1FmDepth, base.f1FmDepth);
 
-    syncSlider(filterBalanceSlider, Lock_FilterBalance, base.filterBalance);
     syncSlider(f2CutoffSlider, Lock_F2Cutoff, base.f2Cutoff);
     syncSlider(f2ResonanceSlider, Lock_F2Res, base.f2Res);
     syncSlider(f2EnvDepthSlider, Lock_F2EnvDepth, base.f2EnvDepth);
+    syncSlider(f2KeyTrackSlider, Lock_F2KeyTrack, base.f2KeyTrack);
+    syncSlider(f2FmDepthSlider, Lock_F2FmDepth, base.f2FmDepth);
+    syncSlider(f2OffsetSlider, Lock_F2Offset, base.f2Offset);
+
+    syncSlider(postF1LPSlider, Lock_PostF1LP, base.postF1LP);
+    syncSlider(postF1BPSlider, Lock_PostF1BP, base.postF1BP);
+    syncSlider(postF1HPSlider, Lock_PostF1HP, base.postF1HP);
+    syncSlider(postF2LPSlider, Lock_PostF2LP, base.postF2LP);
+    syncSlider(postPreSlider, Lock_PostPre, base.postPre);
+    syncSlider(ringLevelSlider, Lock_RingLevel, base.ringLevel);
 
     if (activeEnvIndex == 0) {
         syncSlider(envAttackSlider, Lock_FiltAttack, base.filtAttack);
@@ -1749,7 +1834,7 @@ void Simple116AudioProcessorEditor::setupRotaryKnob(juce::Slider& slider, juce::
     content.addAndMakeVisible(slider);
 
     label.setText(text, juce::dontSendNotification);
-    label.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+    label.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
     label.setJustificationType(juce::Justification::centred);
     label.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
     label.setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
@@ -1782,7 +1867,7 @@ void Simple116AudioProcessorEditor::setupLinearFader(juce::Slider& slider, juce:
     content.addAndMakeVisible(slider);
 
     label.setText(text, juce::dontSendNotification);
-    label.setFont(juce::Font(juce::FontOptions(9.5f).withStyle("Bold")));
+    label.setFont(juce::Font(juce::FontOptions(11.5f).withStyle("Bold")));
     label.setJustificationType(juce::Justification::centred);
     label.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
     label.setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
@@ -1807,7 +1892,7 @@ void Simple116AudioProcessorEditor::setupComboBox(juce::ComboBox& box, juce::Lab
     content.addAndMakeVisible(box);
 
     label.setText(text, juce::dontSendNotification);
-    label.setFont(juce::Font(juce::FontOptions(10.0f).withStyle("Bold")));
+    label.setFont(juce::Font(juce::FontOptions(12.0f).withStyle("Bold")));
     label.setJustificationType(juce::Justification::centredLeft);
     label.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
     label.setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
@@ -1830,7 +1915,7 @@ void Simple116AudioProcessorEditor::drawSectionPanel(juce::Graphics& g, const ju
     g.setColour(skin.getSectionHeaderColour());
     g.fillRoundedRectangle(headerRect, 4.0f);
 
-    g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+    g.setFont(juce::Font(juce::FontOptions(13.0f).withStyle("Bold")));
     g.setColour(skin.getTextColour());
     g.drawText(title, headerRect.reduced(8.0f, 0.0f), juce::Justification::centredLeft, false);
 
@@ -1871,13 +1956,13 @@ void Simple116AudioProcessorEditor::paintChassis(juce::Graphics& g) {
     g.drawHorizontalLine(162, 14.0f, 536.0f);
     g.drawHorizontalLine(248, 14.0f, 536.0f);
 
-    g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+    g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
     g.setColour(skin.getTextColour().withAlpha(0.55f));
-    g.drawText("DCO 1", 16, 84, 50, 10, juce::Justification::left);
-    g.drawText("DCO 2 (WITH AUDIO-RATE FM & FOLD)", 16, 164, 220, 10, juce::Justification::left);
-    g.drawText("MIXER / HARD SYNC / GLIDE", 16, 250, 160, 10, juce::Justification::left);
+    g.drawText("DCO 1", 16, 84, 50, 12, juce::Justification::left);
+    g.drawText("DCO 2 (WITH AUDIO-RATE FM & FOLD)", 16, 164, 220, 12, juce::Justification::left);
+    g.drawText("MIXER / HARD SYNC / GLIDE", 16, 250, 160, 12, juce::Justification::left);
 
-    drawSectionPanel(g, juce::Rectangle<float>(548.0f, 60.0f, 516.0f, 290.0f), "DUAL FILTER MATRIX (JUNO 24dB + SEM SVF 12dB)", ledCol);
+    drawSectionPanel(g, juce::Rectangle<float>(548.0f, 60.0f, 516.0f, 290.0f), "ANDROMEDA DUAL VCF MATRIX (SEM 12dB + LADDER 24dB)", ledCol);
     drawSectionPanel(g, juce::Rectangle<float>(1072.0f, 60.0f, 278.0f, 290.0f), "REAL-TIME VECTOR CRT OSCILLOSCOPE", ledCol);
 
     drawSectionPanel(g, juce::Rectangle<float>(10.0f, 356.0f, 480.0f, 236.0f), "TRIPLE ENVELOPE ENGINE (DYNAMIC VECTOR LCD)", ledCol);
@@ -1894,11 +1979,11 @@ void Simple116AudioProcessorEditor::paintChassis(juce::Graphics& g) {
     g.drawVerticalLine(246, 621.0f, 688.0f);
     g.drawVerticalLine(860, 621.0f, 688.0f);
 
-    g.setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+    g.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
     g.setColour(skin.getTextColour().withAlpha(0.55f));
-    g.drawText("CHORUS & ROUTE", 20, 622, 110, 10, juce::Justification::left);
-    g.drawText("STEREO DELAY", 256, 622, 100, 10, juce::Justification::left);
-    g.drawText("STEREO REVERB", 870, 622, 100, 10, juce::Justification::left);
+    g.drawText("CHORUS & ROUTE", 20, 622, 110, 12, juce::Justification::left);
+    g.drawText("STEREO DELAY", 256, 622, 100, 12, juce::Justification::left);
+    g.drawText("STEREO REVERB", 870, 622, 100, 12, juce::Justification::left);
 
     g.setColour(juce::Colour(0xff0b0d10));
     g.fillRect(0.0f, 696.0f, static_cast<float>(UI_WIDTH), 124.0f);

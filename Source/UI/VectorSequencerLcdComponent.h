@@ -268,7 +268,7 @@ public:
             else if (ratchet > 1)
             {
                 g.setColour (pixelCol);
-                juce::Font ratchetFont (7.0f);
+                juce::Font ratchetFont (8.5f);
                 ratchetFont.setBold (true);
                 g.setFont (ratchetFont);
                 g.drawText (juce::String (ratchet) + "x", colRect.getX(), badgeY, colRect.getWidth(), 8.0f, juce::Justification::centred, false);

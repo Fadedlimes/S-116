@@ -64,7 +64,7 @@ public:
         g.fillRoundedRectangle(octArea, 3.0f);
 
         g.setColour(juce::Colour(0xffa5b1c2));
-        g.setFont(juce::FontOptions(9.0f).withStyle("Bold"));
+        g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
         g.drawText("OCTAVE", octArea.getX(), octArea.getY() + 4.0f, octArea.getWidth(), 12.0f, juce::Justification::centred);
 
         // Octave 5-dot LED ladder
@@ -92,7 +92,7 @@ public:
             g.setColour(isDown ? juce::Colour(0xff1e222a) : juce::Colour(0xff3d4554));
             g.fillRoundedRectangle(b.reduced(1.0f), 2.5f);
             g.setColour(juce::Colour(0xfff0f2f5));
-            g.setFont(juce::FontOptions(11.0f).withStyle("Bold"));
+            g.setFont(juce::FontOptions(13.0f).withStyle("Bold"));
             g.drawText(text, b, juce::Justification::centred);
         };
         drawOctBtn(octDownBounds, "OCT -", mouseDownOctDown);
@@ -137,7 +137,7 @@ public:
 
                 // Note label
                 g.setColour(juce::Colour(0xff333a46));
-                g.setFont(juce::FontOptions(9.5f).withStyle("Bold"));
+                g.setFont(juce::FontOptions(11.5f).withStyle("Bold"));
                 g.drawText(noteNames[keyIdx], keyRect.getX(), keyRect.getBottom() - 18.0f, keyRect.getWidth(), 14.0f, juce::Justification::centred);
             }
 
@@ -173,7 +173,7 @@ public:
 
                 // Note label
                 g.setColour(juce::Colour(0xffa5b1c2));
-                g.setFont(juce::FontOptions(8.5f).withStyle("Bold"));
+                g.setFont(juce::FontOptions(10.5f).withStyle("Bold"));
                 g.drawText(noteNames[keyIdx], keyRect.getX(), keyRect.getBottom() - 15.0f, keyRect.getWidth(), 12.0f, juce::Justification::centred);
             }
     }

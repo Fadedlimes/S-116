@@ -97,7 +97,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout Simple116AudioProcessor::cre
     };
 
     auto cutoffRange = makeLogRange(30.0f, 20000.0f);
-    auto hpfRange    = makeLogRange(10.0f, 1000.0f);
 
     juce::NormalisableRange<float> attackRange(0.001f, 3.0f);
     attackRange.setSkewForCentre(0.20f);
@@ -153,21 +152,35 @@ juce::AudioProcessorValueTreeState::ParameterLayout Simple116AudioProcessor::cre
                                                                   juce::StringArray{"Square", "Sine"}, 1));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("noiseLevel", "Noise Level", 0.0f, 1.0f, 0.0f));
 
-    // Filter 1
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("hpfCutoff", "HPF Cutoff", hpfRange, 20.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("lpfCutoff", "LPF Cutoff", cutoffRange, 3000.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("lpfRes", "LPF Resonance", 0.0f, 0.98f, 0.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("envMod", "Filter Env Mod", -1.0f, 1.0f, 0.0f));
+    // Filter 1 (Oberheim SEM 12 dB SVF)
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("lpfCutoff", "F1 Cutoff", cutoffRange, 3000.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("lpfRes", "F1 Resonance", 0.0f, 0.98f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>("f1Mode", "F1 Mode",
+                                                                  juce::StringArray{"Lowpass", "Bandpass", "Highpass"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("envMod", "F1 Env Depth", -1.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("f1KeyTrack", "F1 Key Track", 0.0f, 1.0f, 0.5f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("f1FmDepth", "F1 FM Depth", 0.0f, 1.0f, 0.0f));
 
-    // Filter 2
-    params.push_back(std::make_unique<juce::AudioParameterBool>("filterRouting", "Filter Routing", false));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("filterBalance", "Filter Balance", 0.0f, 1.0f, 0.5f));
+    // Filter 2 (Moog 904A ladder 24 dB LP)
     params.push_back(std::make_unique<juce::AudioParameterFloat>("f2Cutoff", "F2 Cutoff", cutoffRange, 3000.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("f2Res", "F2 Resonance", 0.0f, 1.0f, 0.0f));
-    params.push_back(std::make_unique<juce::AudioParameterChoice>("f2Mode", "F2 Mode",
-                                                                  juce::StringArray{"Lowpass", "Bandpass", "Highpass", "Notch", "Peak"}, 0));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("f2EnvDepth", "F2 Env Depth", -1.0f, 1.0f, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("f2KeyTrack", "F2 Key Track", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("f2FmDepth", "F2 FM Depth", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>("f2Link", "F2 Link to F1", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("f2Offset", "F2 Link Offset", -24.0f, 24.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>("f2Input", "F2 Input",
+                                                                  juce::StringArray{"MIX", "NOTCH", "BP"}, 0));
+
+    // Post-VCF mixer
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("postF1LP", "Post F1 LP", 0.0f, 1.0f, 1.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("postF1BP", "Post F1 BP", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("postF1HP", "Post F1 HP", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("postF2LP", "Post F2 LP", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("postPre", "Post Pre-Filter", 0.0f, 1.0f, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>("preSource", "Pre-Filter Source",
+                                                                  juce::StringArray{"VCO1 Sine", "VCO2 Sine", "Ring Mod"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("ringLevel", "Ring Mod Level", 0.0f, 1.0f, 0.0f));
 
     // Envelopes
     params.push_back(std::make_unique<juce::AudioParameterFloat>("ampAttack", "Amp Attack", attackRange, 0.001f));
@@ -340,15 +353,25 @@ void Simple116AudioProcessor::captureCurrentPartFromApvts(int part) {
         p.subLevel    = getVal("subLevel", 0.0f);
         p.noiseLevel  = getVal("noiseLevel", 0.0f);
 
-        p.hpfCutoff   = getVal("hpfCutoff", 20.0f);
         p.lpfCutoff   = getVal("lpfCutoff", 3000.0f);
         p.lpfRes      = getVal("lpfRes", 0.0f);
         p.envMod      = getVal("envMod", 0.0f);
+        p.f1KeyTrack  = getVal("f1KeyTrack", 0.5f);
+        p.f1FmDepth   = getVal("f1FmDepth", 0.0f);
 
-        p.filterBalance = getVal("filterBalance", 0.50f);
         p.f2Cutoff    = getVal("f2Cutoff", 3000.0f);
         p.f2Res       = getVal("f2Res", 0.0f);
         p.f2EnvDepth  = getVal("f2EnvDepth", 0.0f);
+        p.f2KeyTrack  = getVal("f2KeyTrack", 0.0f);
+        p.f2FmDepth   = getVal("f2FmDepth", 0.0f);
+        p.f2Offset    = getVal("f2Offset", 0.0f);
+
+        p.postF1LP    = getVal("postF1LP", 1.0f);
+        p.postF1BP    = getVal("postF1BP", 0.0f);
+        p.postF1HP    = getVal("postF1HP", 0.0f);
+        p.postF2LP    = getVal("postF2LP", 0.0f);
+        p.postPre     = getVal("postPre", 0.0f);
+        p.ringLevel   = getVal("ringLevel", 0.0f);
 
         p.ampAttack   = getVal("ampAttack", 0.001f);
         p.ampDecay    = getVal("ampDecay", 0.10f);
@@ -372,8 +395,10 @@ void Simple116AudioProcessor::captureCurrentPartFromApvts(int part) {
     p.subOctave   = static_cast<int>(getVal("subOctave", 0.0f));
     p.subWaveform = static_cast<int>(getVal("subWaveform", 1.0f));
 
-    p.filterRouting = getVal("filterRouting", 0.0f) > 0.5f;
-    p.f2Mode      = static_cast<int>(getVal("f2Mode", 0.0f));
+    p.f1Mode      = static_cast<int>(getVal("f1Mode", 0.0f));
+    p.f2Input     = static_cast<int>(getVal("f2Input", 0.0f));
+    p.preSource   = static_cast<int>(getVal("preSource", 0.0f));
+    p.f2Link      = getVal("f2Link", 0.0f) > 0.5f;
     p.f2KeyTrack  = getVal("f2KeyTrack", 0.0f);
 
     p.auxAttack   = getVal("auxAttack", 0.01f);
@@ -435,18 +460,29 @@ void Simple116AudioProcessor::applyPartToApvts(int part) {
     setVal("subWaveform", static_cast<float>(p.subWaveform));
     setVal("noiseLevel", p.noiseLevel);
 
-    setVal("hpfCutoff", p.hpfCutoff);
     setVal("lpfCutoff", p.lpfCutoff);
     setVal("lpfRes", p.lpfRes);
     setVal("envMod", p.envMod);
+    setVal("f1Mode", static_cast<float>(p.f1Mode));
+    setVal("f1KeyTrack", p.f1KeyTrack);
+    setVal("f1FmDepth", p.f1FmDepth);
 
-    setVal("filterRouting", p.filterRouting ? 1.0f : 0.0f);
-    setVal("filterBalance", p.filterBalance);
     setVal("f2Cutoff", p.f2Cutoff);
     setVal("f2Res", p.f2Res);
-    setVal("f2Mode", static_cast<float>(p.f2Mode));
     setVal("f2EnvDepth", p.f2EnvDepth);
     setVal("f2KeyTrack", p.f2KeyTrack);
+    setVal("f2FmDepth", p.f2FmDepth);
+    setVal("f2Link", p.f2Link ? 1.0f : 0.0f);
+    setVal("f2Offset", p.f2Offset);
+    setVal("f2Input", static_cast<float>(p.f2Input));
+
+    setVal("postF1LP", p.postF1LP);
+    setVal("postF1BP", p.postF1BP);
+    setVal("postF1HP", p.postF1HP);
+    setVal("postF2LP", p.postF2LP);
+    setVal("postPre", p.postPre);
+    setVal("preSource", static_cast<float>(p.preSource));
+    setVal("ringLevel", p.ringLevel);
 
     setVal("ampAttack", p.ampAttack);
     setVal("ampDecay", p.ampDecay);
@@ -829,17 +865,27 @@ juce::String Simple116AudioProcessor::createPatchXml(const juce::String& patchNa
         partXml->setAttribute("subLevel", p.subLevel);
         partXml->setAttribute("subWaveform", p.subWaveform);
         partXml->setAttribute("noiseLevel", p.noiseLevel);
-        partXml->setAttribute("hpfCutoff", p.hpfCutoff);
         partXml->setAttribute("lpfCutoff", p.lpfCutoff);
         partXml->setAttribute("lpfRes", p.lpfRes);
         partXml->setAttribute("envMod", p.envMod);
-        partXml->setAttribute("filterRouting", p.filterRouting ? 1 : 0);
-        partXml->setAttribute("filterBalance", p.filterBalance);
+        partXml->setAttribute("f1Mode", p.f1Mode);
+        partXml->setAttribute("f1KeyTrack", p.f1KeyTrack);
+        partXml->setAttribute("f1FmDepth", p.f1FmDepth);
         partXml->setAttribute("f2Cutoff", p.f2Cutoff);
         partXml->setAttribute("f2Res", p.f2Res);
-        partXml->setAttribute("f2Mode", p.f2Mode);
         partXml->setAttribute("f2EnvDepth", p.f2EnvDepth);
         partXml->setAttribute("f2KeyTrack", p.f2KeyTrack);
+        partXml->setAttribute("f2FmDepth", p.f2FmDepth);
+        partXml->setAttribute("f2Link", p.f2Link ? 1 : 0);
+        partXml->setAttribute("f2Offset", p.f2Offset);
+        partXml->setAttribute("f2Input", p.f2Input);
+        partXml->setAttribute("postF1LP", p.postF1LP);
+        partXml->setAttribute("postF1BP", p.postF1BP);
+        partXml->setAttribute("postF1HP", p.postF1HP);
+        partXml->setAttribute("postF2LP", p.postF2LP);
+        partXml->setAttribute("postPre", p.postPre);
+        partXml->setAttribute("preSource", p.preSource);
+        partXml->setAttribute("ringLevel", p.ringLevel);
         partXml->setAttribute("ampAttack", p.ampAttack);
         partXml->setAttribute("ampDecay", p.ampDecay);
         partXml->setAttribute("ampSustain", p.ampSustain);
@@ -1032,17 +1078,27 @@ void Simple116AudioProcessor::loadPatchXml(const juce::String& xmlString, bool i
             p.subLevel    = static_cast<float>(partXml->getDoubleAttribute("subLevel", p.subLevel));
             p.subWaveform = partXml->getIntAttribute("subWaveform", p.subWaveform);
             p.noiseLevel  = static_cast<float>(partXml->getDoubleAttribute("noiseLevel", p.noiseLevel));
-            p.hpfCutoff   = static_cast<float>(partXml->getDoubleAttribute("hpfCutoff", p.hpfCutoff));
             p.lpfCutoff   = static_cast<float>(partXml->getDoubleAttribute("lpfCutoff", p.lpfCutoff));
             p.lpfRes      = static_cast<float>(partXml->getDoubleAttribute("lpfRes", p.lpfRes));
             p.envMod      = static_cast<float>(partXml->getDoubleAttribute("envMod", p.envMod));
-            p.filterRouting = partXml->getIntAttribute("filterRouting", p.filterRouting ? 1 : 0) != 0;
-            p.filterBalance = static_cast<float>(partXml->getDoubleAttribute("filterBalance", p.filterBalance));
+            p.f1Mode      = partXml->getIntAttribute("f1Mode", p.f1Mode);
+            p.f1KeyTrack  = static_cast<float>(partXml->getDoubleAttribute("f1KeyTrack", p.f1KeyTrack));
+            p.f1FmDepth   = static_cast<float>(partXml->getDoubleAttribute("f1FmDepth", p.f1FmDepth));
             p.f2Cutoff    = static_cast<float>(partXml->getDoubleAttribute("f2Cutoff", p.f2Cutoff));
             p.f2Res       = static_cast<float>(partXml->getDoubleAttribute("f2Res", p.f2Res));
-            p.f2Mode      = partXml->getIntAttribute("f2Mode", p.f2Mode);
             p.f2EnvDepth  = static_cast<float>(partXml->getDoubleAttribute("f2EnvDepth", p.f2EnvDepth));
             p.f2KeyTrack  = static_cast<float>(partXml->getDoubleAttribute("f2KeyTrack", p.f2KeyTrack));
+            p.f2FmDepth   = static_cast<float>(partXml->getDoubleAttribute("f2FmDepth", p.f2FmDepth));
+            p.f2Link      = partXml->getIntAttribute("f2Link", p.f2Link ? 1 : 0) != 0;
+            p.f2Offset    = static_cast<float>(partXml->getDoubleAttribute("f2Offset", p.f2Offset));
+            p.f2Input     = partXml->getIntAttribute("f2Input", p.f2Input);
+            p.postF1LP    = static_cast<float>(partXml->getDoubleAttribute("postF1LP", p.postF1LP));
+            p.postF1BP    = static_cast<float>(partXml->getDoubleAttribute("postF1BP", p.postF1BP));
+            p.postF1HP    = static_cast<float>(partXml->getDoubleAttribute("postF1HP", p.postF1HP));
+            p.postF2LP    = static_cast<float>(partXml->getDoubleAttribute("postF2LP", p.postF2LP));
+            p.postPre     = static_cast<float>(partXml->getDoubleAttribute("postPre", p.postPre));
+            p.preSource   = partXml->getIntAttribute("preSource", p.preSource);
+            p.ringLevel   = static_cast<float>(partXml->getDoubleAttribute("ringLevel", p.ringLevel));
             p.ampAttack   = static_cast<float>(partXml->getDoubleAttribute("ampAttack", p.ampAttack));
             p.ampDecay    = static_cast<float>(partXml->getDoubleAttribute("ampDecay", p.ampDecay));
             p.ampSustain  = static_cast<float>(partXml->getDoubleAttribute("ampSustain", p.ampSustain));
@@ -1262,14 +1318,27 @@ void Simple116AudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlo
         pLocks[Lock_DCO2Cents]    = patch.dco2Cents;
         pLocks[Lock_SubLevel]     = patch.subLevel;
         pLocks[Lock_NoiseLevel]   = patch.noiseLevel;
-        pLocks[Lock_HPFCutoff]    = patch.hpfCutoff;
         pLocks[Lock_LPFCutoff]    = patch.lpfCutoff;
         pLocks[Lock_LPFRes]       = patch.lpfRes;
         pLocks[Lock_EnvMod]       = patch.envMod;
-        pLocks[Lock_FilterBalance]= patch.filterBalance;
+        pLocks[Lock_F1Mode]       = static_cast<float>(patch.f1Mode);
+        pLocks[Lock_F1KeyTrack]   = patch.f1KeyTrack;
+        pLocks[Lock_F1FmDepth]    = patch.f1FmDepth;
         pLocks[Lock_F2Cutoff]     = patch.f2Cutoff;
         pLocks[Lock_F2Res]        = patch.f2Res;
         pLocks[Lock_F2EnvDepth]   = patch.f2EnvDepth;
+        pLocks[Lock_F2KeyTrack]   = patch.f2KeyTrack;
+        pLocks[Lock_F2FmDepth]    = patch.f2FmDepth;
+        pLocks[Lock_F2Link]       = patch.f2Link ? 1.0f : 0.0f;
+        pLocks[Lock_F2Offset]     = patch.f2Offset;
+        pLocks[Lock_F2Input]      = static_cast<float>(patch.f2Input);
+        pLocks[Lock_PostF1LP]     = patch.postF1LP;
+        pLocks[Lock_PostF1BP]     = patch.postF1BP;
+        pLocks[Lock_PostF1HP]     = patch.postF1HP;
+        pLocks[Lock_PostF2LP]     = patch.postF2LP;
+        pLocks[Lock_PostPre]      = patch.postPre;
+        pLocks[Lock_PreSource]    = static_cast<float>(patch.preSource);
+        pLocks[Lock_RingLevel]    = patch.ringLevel;
         pLocks[Lock_AmpAttack]    = patch.ampAttack;
         pLocks[Lock_AmpDecay]     = patch.ampDecay;
         pLocks[Lock_AmpSustain]   = patch.ampSustain;
@@ -1951,15 +2020,29 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         const float curSubLvl_A    = updatePLockParam(currentPLockValues[0][Lock_SubLevel],     trkA.isLockActive(Lock_SubLevel),     trkA.getActiveLockValue(Lock_SubLevel, pA.subLevel),         pA.subLevel);
         const float curNseLvl_A    = updatePLockParam(currentPLockValues[0][Lock_NoiseLevel],   trkA.isLockActive(Lock_NoiseLevel),   trkA.getActiveLockValue(Lock_NoiseLevel, pA.noiseLevel),     pA.noiseLevel);
 
-        const float curHpfCut_A    = updatePLockParam(currentPLockValues[0][Lock_HPFCutoff],    trkA.isLockActive(Lock_HPFCutoff),    trkA.getActiveLockValue(Lock_HPFCutoff, pA.hpfCutoff),       pA.hpfCutoff);
         const float curLpfCut_A    = updatePLockParam(currentPLockValues[0][Lock_LPFCutoff],    trkA.isLockActive(Lock_LPFCutoff),    trkA.getActiveLockValue(Lock_LPFCutoff, pA.lpfCutoff),       pA.lpfCutoff);
         const float curLpfRes_A    = updatePLockParam(currentPLockValues[0][Lock_LPFRes],       trkA.isLockActive(Lock_LPFRes),       trkA.getActiveLockValue(Lock_LPFRes, pA.lpfRes),             pA.lpfRes);
         const float curEnvMod_A    = updatePLockParam(currentPLockValues[0][Lock_EnvMod],       trkA.isLockActive(Lock_EnvMod),       trkA.getActiveLockValue(Lock_EnvMod, pA.envMod),             pA.envMod);
+        const float curF1Mode_A    = updatePLockParam(currentPLockValues[0][Lock_F1Mode],       trkA.isLockActive(Lock_F1Mode),       trkA.getActiveLockValue(Lock_F1Mode, (float)pA.f1Mode),  (float)pA.f1Mode);
+        const float curF1Key_A     = updatePLockParam(currentPLockValues[0][Lock_F1KeyTrack],   trkA.isLockActive(Lock_F1KeyTrack),   trkA.getActiveLockValue(Lock_F1KeyTrack, pA.f1KeyTrack), pA.f1KeyTrack);
+        const float curF1Fm_A      = updatePLockParam(currentPLockValues[0][Lock_F1FmDepth],    trkA.isLockActive(Lock_F1FmDepth),    trkA.getActiveLockValue(Lock_F1FmDepth, pA.f1FmDepth),   pA.f1FmDepth);
 
-        const float curFBal_A      = updatePLockParam(currentPLockValues[0][Lock_FilterBalance],trkA.isLockActive(Lock_FilterBalance),trkA.getActiveLockValue(Lock_FilterBalance, pA.filterBalance),pA.filterBalance);
         const float curF2Cut_A     = updatePLockParam(currentPLockValues[0][Lock_F2Cutoff],     trkA.isLockActive(Lock_F2Cutoff),     trkA.getActiveLockValue(Lock_F2Cutoff, pA.f2Cutoff),         pA.f2Cutoff);
         const float curF2Reso_A    = updatePLockParam(currentPLockValues[0][Lock_F2Res],        trkA.isLockActive(Lock_F2Res),        trkA.getActiveLockValue(Lock_F2Res, pA.f2Res),               pA.f2Res);
         const float curF2EnvDepth_A= updatePLockParam(currentPLockValues[0][Lock_F2EnvDepth],   trkA.isLockActive(Lock_F2EnvDepth),   trkA.getActiveLockValue(Lock_F2EnvDepth, pA.f2EnvDepth),     pA.f2EnvDepth);
+        const float curF2Key_A     = updatePLockParam(currentPLockValues[0][Lock_F2KeyTrack],   trkA.isLockActive(Lock_F2KeyTrack),   trkA.getActiveLockValue(Lock_F2KeyTrack, pA.f2KeyTrack), pA.f2KeyTrack);
+        const float curF2Fm_A      = updatePLockParam(currentPLockValues[0][Lock_F2FmDepth],    trkA.isLockActive(Lock_F2FmDepth),    trkA.getActiveLockValue(Lock_F2FmDepth, pA.f2FmDepth),   pA.f2FmDepth);
+        const float curF2Link_A    = updatePLockParam(currentPLockValues[0][Lock_F2Link],       trkA.isLockActive(Lock_F2Link),       trkA.getActiveLockValue(Lock_F2Link, pA.f2Link ? 1.0f : 0.0f), pA.f2Link ? 1.0f : 0.0f);
+        const float curF2Offset_A  = updatePLockParam(currentPLockValues[0][Lock_F2Offset],     trkA.isLockActive(Lock_F2Offset),     trkA.getActiveLockValue(Lock_F2Offset, pA.f2Offset), pA.f2Offset);
+        const float curF2Input_A   = updatePLockParam(currentPLockValues[0][Lock_F2Input],      trkA.isLockActive(Lock_F2Input),      trkA.getActiveLockValue(Lock_F2Input, (float)pA.f2Input), (float)pA.f2Input);
+
+        const float curPostF1LP_A  = updatePLockParam(currentPLockValues[0][Lock_PostF1LP],     trkA.isLockActive(Lock_PostF1LP),     trkA.getActiveLockValue(Lock_PostF1LP, pA.postF1LP), pA.postF1LP);
+        const float curPostF1BP_A  = updatePLockParam(currentPLockValues[0][Lock_PostF1BP],     trkA.isLockActive(Lock_PostF1BP),     trkA.getActiveLockValue(Lock_PostF1BP, pA.postF1BP), pA.postF1BP);
+        const float curPostF1HP_A  = updatePLockParam(currentPLockValues[0][Lock_PostF1HP],     trkA.isLockActive(Lock_PostF1HP),     trkA.getActiveLockValue(Lock_PostF1HP, pA.postF1HP), pA.postF1HP);
+        const float curPostF2LP_A  = updatePLockParam(currentPLockValues[0][Lock_PostF2LP],     trkA.isLockActive(Lock_PostF2LP),     trkA.getActiveLockValue(Lock_PostF2LP, pA.postF2LP), pA.postF2LP);
+        const float curPostPre_A   = updatePLockParam(currentPLockValues[0][Lock_PostPre],      trkA.isLockActive(Lock_PostPre),      trkA.getActiveLockValue(Lock_PostPre, pA.postPre), pA.postPre);
+        const float curPreSource_A = updatePLockParam(currentPLockValues[0][Lock_PreSource],    trkA.isLockActive(Lock_PreSource),    trkA.getActiveLockValue(Lock_PreSource, (float)pA.preSource), (float)pA.preSource);
+        const float curRing_A      = updatePLockParam(currentPLockValues[0][Lock_RingLevel],    trkA.isLockActive(Lock_RingLevel),    trkA.getActiveLockValue(Lock_RingLevel, pA.ringLevel), pA.ringLevel);
 
         const float curAuxPitch_A  = updatePLockParam(currentPLockValues[0][Lock_AuxToPitch],   trkA.isLockActive(Lock_AuxToPitch),   trkA.getActiveLockValue(Lock_AuxToPitch, pA.auxToPitch),     pA.auxToPitch);
         const float curAuxF1_A     = updatePLockParam(currentPLockValues[0][Lock_AuxToFilter1], trkA.isLockActive(Lock_AuxToFilter1), trkA.getActiveLockValue(Lock_AuxToFilter1, pA.auxToFilter1), pA.auxToFilter1);
@@ -1981,15 +2064,29 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         const float curSubLvl_B    = updatePLockParam(currentPLockValues[1][Lock_SubLevel],     trkB.isLockActive(Lock_SubLevel),     trkB.getActiveLockValue(Lock_SubLevel, pB.subLevel),         pB.subLevel);
         const float curNseLvl_B    = updatePLockParam(currentPLockValues[1][Lock_NoiseLevel],   trkB.isLockActive(Lock_NoiseLevel),   trkB.getActiveLockValue(Lock_NoiseLevel, pB.noiseLevel),     pB.noiseLevel);
 
-        const float curHpfCut_B    = updatePLockParam(currentPLockValues[1][Lock_HPFCutoff],    trkB.isLockActive(Lock_HPFCutoff),    trkB.getActiveLockValue(Lock_HPFCutoff, pB.hpfCutoff),       pB.hpfCutoff);
         const float curLpfCut_B    = updatePLockParam(currentPLockValues[1][Lock_LPFCutoff],    trkB.isLockActive(Lock_LPFCutoff),    trkB.getActiveLockValue(Lock_LPFCutoff, pB.lpfCutoff),       pB.lpfCutoff);
         const float curLpfRes_B    = updatePLockParam(currentPLockValues[1][Lock_LPFRes],       trkB.isLockActive(Lock_LPFRes),       trkB.getActiveLockValue(Lock_LPFRes, pB.lpfRes),             pB.lpfRes);
         const float curEnvMod_B    = updatePLockParam(currentPLockValues[1][Lock_EnvMod],       trkB.isLockActive(Lock_EnvMod),       trkB.getActiveLockValue(Lock_EnvMod, pB.envMod),             pB.envMod);
+        const float curF1Mode_B    = updatePLockParam(currentPLockValues[1][Lock_F1Mode],       trkB.isLockActive(Lock_F1Mode),       trkB.getActiveLockValue(Lock_F1Mode, (float)pB.f1Mode),  (float)pB.f1Mode);
+        const float curF1Key_B     = updatePLockParam(currentPLockValues[1][Lock_F1KeyTrack],   trkB.isLockActive(Lock_F1KeyTrack),   trkB.getActiveLockValue(Lock_F1KeyTrack, pB.f1KeyTrack), pB.f1KeyTrack);
+        const float curF1Fm_B      = updatePLockParam(currentPLockValues[1][Lock_F1FmDepth],    trkB.isLockActive(Lock_F1FmDepth),    trkB.getActiveLockValue(Lock_F1FmDepth, pB.f1FmDepth),   pB.f1FmDepth);
 
-        const float curFBal_B      = updatePLockParam(currentPLockValues[1][Lock_FilterBalance],trkB.isLockActive(Lock_FilterBalance),trkB.getActiveLockValue(Lock_FilterBalance, pB.filterBalance),pB.filterBalance);
         const float curF2Cut_B     = updatePLockParam(currentPLockValues[1][Lock_F2Cutoff],     trkB.isLockActive(Lock_F2Cutoff),     trkB.getActiveLockValue(Lock_F2Cutoff, pB.f2Cutoff),         pB.f2Cutoff);
         const float curF2Reso_B    = updatePLockParam(currentPLockValues[1][Lock_F2Res],        trkB.isLockActive(Lock_F2Res),        trkB.getActiveLockValue(Lock_F2Res, pB.f2Res),               pB.f2Res);
         const float curF2EnvDepth_B= updatePLockParam(currentPLockValues[1][Lock_F2EnvDepth],   trkB.isLockActive(Lock_F2EnvDepth),   trkB.getActiveLockValue(Lock_F2EnvDepth, pB.f2EnvDepth),     pB.f2EnvDepth);
+        const float curF2Key_B     = updatePLockParam(currentPLockValues[1][Lock_F2KeyTrack],   trkB.isLockActive(Lock_F2KeyTrack),   trkB.getActiveLockValue(Lock_F2KeyTrack, pB.f2KeyTrack), pB.f2KeyTrack);
+        const float curF2Fm_B      = updatePLockParam(currentPLockValues[1][Lock_F2FmDepth],    trkB.isLockActive(Lock_F2FmDepth),    trkB.getActiveLockValue(Lock_F2FmDepth, pB.f2FmDepth),   pB.f2FmDepth);
+        const float curF2Link_B    = updatePLockParam(currentPLockValues[1][Lock_F2Link],       trkB.isLockActive(Lock_F2Link),       trkB.getActiveLockValue(Lock_F2Link, pB.f2Link ? 1.0f : 0.0f), pB.f2Link ? 1.0f : 0.0f);
+        const float curF2Offset_B  = updatePLockParam(currentPLockValues[1][Lock_F2Offset],     trkB.isLockActive(Lock_F2Offset),     trkB.getActiveLockValue(Lock_F2Offset, pB.f2Offset), pB.f2Offset);
+        const float curF2Input_B   = updatePLockParam(currentPLockValues[1][Lock_F2Input],      trkB.isLockActive(Lock_F2Input),      trkB.getActiveLockValue(Lock_F2Input, (float)pB.f2Input), (float)pB.f2Input);
+
+        const float curPostF1LP_B  = updatePLockParam(currentPLockValues[1][Lock_PostF1LP],     trkB.isLockActive(Lock_PostF1LP),     trkB.getActiveLockValue(Lock_PostF1LP, pB.postF1LP), pB.postF1LP);
+        const float curPostF1BP_B  = updatePLockParam(currentPLockValues[1][Lock_PostF1BP],     trkB.isLockActive(Lock_PostF1BP),     trkB.getActiveLockValue(Lock_PostF1BP, pB.postF1BP), pB.postF1BP);
+        const float curPostF1HP_B  = updatePLockParam(currentPLockValues[1][Lock_PostF1HP],     trkB.isLockActive(Lock_PostF1HP),     trkB.getActiveLockValue(Lock_PostF1HP, pB.postF1HP), pB.postF1HP);
+        const float curPostF2LP_B  = updatePLockParam(currentPLockValues[1][Lock_PostF2LP],     trkB.isLockActive(Lock_PostF2LP),     trkB.getActiveLockValue(Lock_PostF2LP, pB.postF2LP), pB.postF2LP);
+        const float curPostPre_B   = updatePLockParam(currentPLockValues[1][Lock_PostPre],      trkB.isLockActive(Lock_PostPre),      trkB.getActiveLockValue(Lock_PostPre, pB.postPre), pB.postPre);
+        const float curPreSource_B = updatePLockParam(currentPLockValues[1][Lock_PreSource],    trkB.isLockActive(Lock_PreSource),    trkB.getActiveLockValue(Lock_PreSource, (float)pB.preSource), (float)pB.preSource);
+        const float curRing_B      = updatePLockParam(currentPLockValues[1][Lock_RingLevel],    trkB.isLockActive(Lock_RingLevel),    trkB.getActiveLockValue(Lock_RingLevel, pB.ringLevel), pB.ringLevel);
 
         const float curAuxPitch_B  = updatePLockParam(currentPLockValues[1][Lock_AuxToPitch],   trkB.isLockActive(Lock_AuxToPitch),   trkB.getActiveLockValue(Lock_AuxToPitch, pB.auxToPitch),     pB.auxToPitch);
         const float curAuxF1_B     = updatePLockParam(currentPLockValues[1][Lock_AuxToFilter1], trkB.isLockActive(Lock_AuxToFilter1), trkB.getActiveLockValue(Lock_AuxToFilter1, pB.auxToFilter1), pB.auxToFilter1);
@@ -2014,10 +2111,8 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         const float mmNoise_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::NoiseLevel);
         const float mmF1Cut_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::Filter1Cutoff);
         const float mmF1Res_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::Filter1Resonance);
-        const float mmF1HPF_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::Filter1HPF);
         const float mmF2Cut_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::Filter2Cutoff);
         const float mmF2Res_A         = modMatrix.parts[0].getDestinationOffset(ModDestination::Filter2Resonance);
-        const float mmFBal_A          = modMatrix.parts[0].getDestinationOffset(ModDestination::FilterBalance);
 
         const float mmMasterPitch_B   = modMatrix.parts[1].getDestinationOffset(ModDestination::MasterPitch);
         const float mmOscPitch_B      = modMatrix.parts[1].getDestinationOffset(ModDestination::OscPitch);
@@ -2036,14 +2131,34 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         const float mmNoise_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::NoiseLevel);
         const float mmF1Cut_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::Filter1Cutoff);
         const float mmF1Res_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::Filter1Resonance);
-        const float mmF1HPF_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::Filter1HPF);
         const float mmF2Cut_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::Filter2Cutoff);
         const float mmF2Res_B         = modMatrix.parts[1].getDestinationOffset(ModDestination::Filter2Resonance);
-        const float mmFBal_B          = modMatrix.parts[1].getDestinationOffset(ModDestination::FilterBalance);
 
-        const float finalLpfCut_A      = std::clamp(curLpfCut_A * std::exp2(mmF1Cut_A * 4.0f), 20.0f, 20000.0f);
-        const float finalLpfRes_A      = std::clamp(curLpfRes_A + (mmF1Res_A * 0.8f), 0.0f, 0.98f);
-        const float finalHpfCut_A      = std::clamp(curHpfCut_A + (mmF1HPF_A * 500.0f), 10.0f, 1000.0f);
+        FilterSettings fcfgA;
+        fcfgA.f1Cutoff = std::clamp(curLpfCut_A * std::exp2(mmF1Cut_A * 4.0f), 20.0f, 20000.0f);
+        fcfgA.f1Res    = std::clamp(curLpfRes_A + (mmF1Res_A * 0.8f), 0.0f, 0.98f);
+        fcfgA.f1Mode   = static_cast<int>(curF1Mode_A);
+        fcfgA.f1Env    = curEnvMod_A;
+        fcfgA.f1Key    = curF1Key_A;
+        fcfgA.f1Lfo    = pA.lfo1ToFilter;
+        fcfgA.f1Aux    = curAuxF1_A;
+        fcfgA.f1Fm     = curF1Fm_A;
+        fcfgA.f2Cutoff = std::clamp(curF2Cut_A * std::exp2(mmF2Cut_A * 4.0f), 20.0f, 20000.0f);
+        fcfgA.f2Res    = std::clamp(curF2Reso_A + mmF2Res_A * 0.8f, 0.0f, 1.0f);
+        fcfgA.f2Env    = curF2EnvDepth_A;
+        fcfgA.f2Key    = curF2Key_A;
+        fcfgA.f2Aux    = curAuxF2_A;
+        fcfgA.f2Fm     = curF2Fm_A;
+        fcfgA.f2Link   = curF2Link_A > 0.5f;
+        fcfgA.f2Offset = curF2Offset_A;
+        fcfgA.f2Input  = static_cast<int>(curF2Input_A);
+        fcfgA.postF1LP = curPostF1LP_A;
+        fcfgA.postF1BP = curPostF1BP_A;
+        fcfgA.postF1HP = curPostF1HP_A;
+        fcfgA.postF2LP = curPostF2LP_A;
+        fcfgA.postPre  = curPostPre_A;
+        fcfgA.preSource = static_cast<int>(curPreSource_A);
+        fcfgA.ringLevel = curRing_A;
         const float finalD1Morph_A     = std::clamp(curD1Morph_A + mmMorph_A, 0.0f, 1.0f);
         const float finalD1PWM_A       = std::clamp(curD1PWM_A + (mmPWM_A * 0.45f), 0.05f, 0.95f);
         const float finalD1SawMix_A    = std::clamp(curD1SawMix_A + mmD1SawMix_A, 0.0f, 1.0f);
@@ -2060,13 +2175,8 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
 
         const float finalSubLvl_A      = std::clamp(curSubLvl_A + mmSub_A, 0.0f, 1.0f);
         const float finalNseLvl_A      = std::clamp(curNseLvl_A + mmNoise_A, 0.0f, 1.0f);
-        const float finalF2Cut_A       = (mmF2Cut_A != 0.0f) ? std::clamp(curF2Cut_A * std::exp2(mmF2Cut_A * 4.0f), 20.0f, 20000.0f) : curF2Cut_A;
-        const float finalF2Reso_A      = std::clamp(curF2Reso_A + mmF2Res_A * 0.8f, 0.0f, 1.0f);
-        const float finalFBal_A        = std::clamp(curFBal_A + mmFBal_A, 0.0f, 1.0f);
 
-        const float finalLpfCut_B      = std::clamp(curLpfCut_B * std::exp2(mmF1Cut_B * 4.0f), 20.0f, 20000.0f);
-        const float finalLpfRes_B      = std::clamp(curLpfRes_B + (mmF1Res_B * 0.8f), 0.0f, 0.98f);
-        const float finalHpfCut_B      = std::clamp(curHpfCut_B + (mmF1HPF_B * 500.0f), 10.0f, 1000.0f);
+        FilterSettings fcfgB;
         const float finalD1Morph_B     = std::clamp(curD1Morph_B + mmMorph_B, 0.0f, 1.0f);
         const float finalD1PWM_B       = std::clamp(curD1PWM_B + (mmPWM_B * 0.45f), 0.05f, 0.95f);
         const float finalD1SawMix_B    = std::clamp(curD1SawMix_B + mmD1SawMix_B, 0.0f, 1.0f);
@@ -2083,9 +2193,31 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
 
         const float finalSubLvl_B      = std::clamp(curSubLvl_B + mmSub_B, 0.0f, 1.0f);
         const float finalNseLvl_B      = std::clamp(curNseLvl_B + mmNoise_B, 0.0f, 1.0f);
-        const float finalF2Cut_B       = (mmF2Cut_B != 0.0f) ? std::clamp(curF2Cut_B * std::exp2(mmF2Cut_B * 4.0f), 20.0f, 20000.0f) : curF2Cut_B;
-        const float finalF2Reso_B      = std::clamp(curF2Reso_B + mmF2Res_B * 0.8f, 0.0f, 1.0f);
-        const float finalFBal_B        = std::clamp(curFBal_B + mmFBal_B, 0.0f, 1.0f);
+
+        fcfgB.f1Cutoff = std::clamp(curLpfCut_B * std::exp2(mmF1Cut_B * 4.0f), 20.0f, 20000.0f);
+        fcfgB.f1Res    = std::clamp(curLpfRes_B + (mmF1Res_B * 0.8f), 0.0f, 0.98f);
+        fcfgB.f1Mode   = static_cast<int>(curF1Mode_B);
+        fcfgB.f1Env    = curEnvMod_B;
+        fcfgB.f1Key    = curF1Key_B;
+        fcfgB.f1Lfo    = pB.lfo1ToFilter;
+        fcfgB.f1Aux    = curAuxF1_B;
+        fcfgB.f1Fm     = curF1Fm_B;
+        fcfgB.f2Cutoff = std::clamp(curF2Cut_B * std::exp2(mmF2Cut_B * 4.0f), 20.0f, 20000.0f);
+        fcfgB.f2Res    = std::clamp(curF2Reso_B + mmF2Res_B * 0.8f, 0.0f, 1.0f);
+        fcfgB.f2Env    = curF2EnvDepth_B;
+        fcfgB.f2Key    = curF2Key_B;
+        fcfgB.f2Aux    = curAuxF2_B;
+        fcfgB.f2Fm     = curF2Fm_B;
+        fcfgB.f2Link   = curF2Link_B > 0.5f;
+        fcfgB.f2Offset = curF2Offset_B;
+        fcfgB.f2Input  = static_cast<int>(curF2Input_B);
+        fcfgB.postF1LP = curPostF1LP_B;
+        fcfgB.postF1BP = curPostF1BP_B;
+        fcfgB.postF1HP = curPostF1HP_B;
+        fcfgB.postF2LP = curPostF2LP_B;
+        fcfgB.postPre  = curPostPre_B;
+        fcfgB.preSource = static_cast<int>(curPreSource_B);
+        fcfgB.ringLevel = curRing_B;
 
         float sumA_L = 0.0f, sumA_R = 0.0f;
         float sumB_L = 0.0f, sumB_R = 0.0f;
@@ -2104,15 +2236,13 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
                     finalD2Morph_A, finalD2PWM_A, finalD2Level_A, finalD2Semi_A, finalD2Cents_A,
                     pA.syncMode, finalXmod_A, pA.xmodMode,
                     pA.subOctave, finalSubLvl_A, finalNseLvl_A,
-                    finalHpfCut_A, finalLpfCut_A, finalLpfRes_A, curEnvMod_A,
+                    0.0f, 0.0f, 0.0f, 0.0f,
                     lfo1Val_A, pA.lfo1ToFilter, pA.lfo1ToPitch,
                     vL, vR,
-                    finalF2Cut_A, finalF2Reso_A, pA.f2Mode, curF2EnvDepth_A,
-                    pA.filterRouting, finalFBal_A,
                     curAuxPitch_A, curAuxF1_A, curAuxF2_A, curAuxFold_A, curAuxPWM_A,
-                    pA.f2KeyTrack,
                     finalD1SawDetune_A, finalXmod_A, finalD2Fold_A,
-                    pA.subWaveform
+                    pA.subWaveform,
+                    fcfgA
                 );
                 sumA_L += vL;
                 sumA_R += vR;
@@ -2122,15 +2252,13 @@ void Simple116AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
                     finalD2Morph_B, finalD2PWM_B, finalD2Level_B, finalD2Semi_B, finalD2Cents_B,
                     pB.syncMode, finalXmod_B, pB.xmodMode,
                     pB.subOctave, finalSubLvl_B, finalNseLvl_B,
-                    finalHpfCut_B, finalLpfCut_B, finalLpfRes_B, curEnvMod_B,
+                    0.0f, 0.0f, 0.0f, 0.0f,
                     lfo1Val_B, pB.lfo1ToFilter, pB.lfo1ToPitch,
                     vL, vR,
-                    finalF2Cut_B, finalF2Reso_B, pB.f2Mode, curF2EnvDepth_B,
-                    pB.filterRouting, finalFBal_B,
                     curAuxPitch_B, curAuxF1_B, curAuxF2_B, curAuxFold_B, curAuxPWM_B,
-                    pB.f2KeyTrack,
                     finalD1SawDetune_B, finalXmod_B, finalD2Fold_B,
-                    pB.subWaveform
+                    pB.subWaveform,
+                    fcfgB
                 );
                 sumB_L += vL;
                 sumB_R += vR;
