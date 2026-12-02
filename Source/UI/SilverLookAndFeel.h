@@ -47,6 +47,7 @@ public:
 
         const bool morph = (bool) s.getProperties().getWithDefault ("morph", false);
         const int  halo  = (int)  s.getProperties().getWithDefault ("halo", (int) kTickMargin);
+        const int  ticks = (int)  s.getProperties().getWithDefault ("ticks", 0);
         const int  T     = juce::jmin (w, h);
         const int  body  = T - 2 * halo;
         if (body < 8) return;
@@ -56,7 +57,7 @@ public:
 
         // 1) cached body, ticks, cap, glyphs
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (skin().getKnobBase (body, morph, halo), sq);
+        g.drawImage (skin().getKnobBase (body, morph, halo, ticks), sq);
 
         // 2) live pointer (3px, red LED glow) - sits on the cap, which is 2px above body centre
         const float a  = startAngle + pos * (endAngle - startAngle);

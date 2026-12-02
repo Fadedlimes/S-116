@@ -78,12 +78,12 @@ namespace S116
 
         // ---- cached knob art -----------------------------------------------
         /** Component square = body + 2*halo. halo = kTickMargin (11) normally, kGlyphMargin (34) for morph rows. */
-        juce::Image getKnobBase (int bodyPx, bool morph, int haloPx)
+        juce::Image getKnobBase (int bodyPx, bool morph, int haloPx, int tickCount = 0)
         {
-            const auto key = std::make_tuple (bodyPx, morph, haloPx);
+            const auto key = std::make_tuple (bodyPx, morph, haloPx, tickCount);
             auto it = knobCache.find (key);
             if (it != knobCache.end()) return it->second;
-            auto img = renderKnobBase (bodyPx, morph, haloPx);
+            auto img = renderKnobBase (bodyPx, morph, haloPx, tickCount);
             knobCache[key] = img;
             return img;
         }
@@ -122,7 +122,7 @@ namespace S116
             return d[juce::jlimit (0, 4, i)];
         }
 
-        juce::Image renderKnobBase (int body, bool morph, int halo) const
+        juce::Image renderKnobBase (int body, bool morph, int halo, int tickCount = 0) const
         {
             constexpr int S = 2;                                   // raster scale
             const int T = body + 2 * halo;
@@ -149,10 +149,13 @@ namespace S116
             g.setGradientFill (juce::ColourGradient::vertical (t.knobBodyTop, c.y - r, t.knobBodyBottom, c.y + r));
             g.fillEllipse (circ (c, r));
 
-            // 4. tick marks: 11 ticks / 27deg (270deg sweep) or 5 ticks / 67.5deg for morph knobs
+            // 4. tick marks: default 11 / 27deg (270deg sweep), 5 / 67.5deg for morph
+            // knobs, or an explicit tickCount (evenly spread over the 270deg sweep)
+            // for discrete knobs such as the DCO octave selector.
             {
-                const int   n    = morph ? 5 : 11;
-                const float step = morph ? 67.5f : 27.0f;
+                const int   n    = tickCount > 1 ? tickCount : (morph ? 5 : 11);
+                const float step = (tickCount > 1) ? (270.0f / (float) (n - 1))
+                                                   : (morph ? 67.5f : 27.0f);
                 g.setColour (t.tick.withAlpha (0.9f));
                 for (int i = 0; i < n; ++i)
                 {
@@ -219,7 +222,7 @@ namespace S116
         ThemeId id = ThemeId::GraphiteRed;
         juce::Colour ledBaseColour { 0xffff3047 };
         juce::Typeface::Ptr uiTypeface, monoTypeface;
-        std::map<std::tuple<int, bool, int>, juce::Image> knobCache;
+        std::map<std::tuple<int, bool, int, int>, juce::Image> knobCache;
     };
 
     inline SkinManager& skin() { return SkinManager::get(); }
